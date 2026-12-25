@@ -5,14 +5,6 @@ import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { VendorListFilters } from "@/components/vendor-list-filters";
 import { RankBadge } from "@/components/rank-badge";
 import {
@@ -145,6 +137,7 @@ export default async function VendorsListPage({
       take: PAGE_SIZE,
       include: {
         phones: { take: 1, orderBy: [{ verified: "desc" }, { id: "asc" }] },
+        emails: { take: 1, orderBy: [{ id: "asc" }] },
         interactions: { select: { outcome: true }, orderBy: { occurredAt: "desc" }, take: 20 },
       },
     }),
@@ -238,161 +231,97 @@ export default async function VendorsListPage({
         </Card>
       ) : (
         <>
-          {/* Desktop table */}
-          <Card className="hidden md:block overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12">#</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Market</TableHead>
-                  <TableHead>Volume</TableHead>
-                  <TableHead>City, State</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Updated</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {vendors.map((v) => (
-                  <TableRow key={v.id} className="hover:bg-slate-50 dark:hover:bg-neutral-800">
-                    <TableCell>
-                      {v.rank ? (
-                        <RankBadge rank={v.rank} />
-                      ) : (
-                        <span className="text-xs text-slate-300">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-1.5">
-                        <Link
-                          href={`/vendors/${v.id}`}
-                          className="hover:text-red-600"
-                        >
-                          {v.name}
-                        </Link>
-                        <DriftTag s={v.driftStatus} labels={labels} />
-                        <CallTag outcomes={v.interactions.map((i) => i.outcome)} />
+          {/* Stacked vendor cards: everything sits vertically below the name — no horizontal swiping on mobile or narrow desktop columns. */}
+          <div className="space-y-3">
+            {vendors.map((v) => {
+              const location = [v.city, v.state].filter(Boolean).join(", ");
+              const phone = v.phones[0]?.phone;
+              const email = v.emails[0]?.email;
+              return (
+                <div
+                  key={v.id}
+                  className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                >
+                  <Link
+                    href={`/vendors/${v.id}`}
+                    className="block min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-red-500"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-start gap-2">
+                        {v.rank ? (
+                          <RankBadge rank={v.rank} className="shrink-0 mt-0.5" />
+                        ) : null}
+                        <div className="min-w-0">
+                          <div className="font-semibold leading-snug text-slate-900">
+                            {v.name}
+                          </div>
+                          <div className="mt-0.5 text-xs text-slate-500">
+                            {location || "Location not recorded"}
+                          </div>
+                        </div>
                       </div>
-                    </TableCell>
-                    <TableCell className="text-xs text-slate-600 dark:text-neutral-300">
-                      {VENDOR_TYPE_LABELS[v.type as VendorType] ?? v.type}
-                    </TableCell>
-                    <TableCell>
                       {v.marketLevel ? (
                         <Badge
                           variant="outline"
-                          className={MARKET_LEVEL_COLORS[v.marketLevel as MarketLevel] ?? ""}
+                          className={`shrink-0 ${MARKET_LEVEL_COLORS[v.marketLevel as MarketLevel] ?? ""}`}
                         >
-                          {labels.market[v.marketLevel as MarketLevel] ?? v.marketLevel}
+                          {labels.marketShort[v.marketLevel as MarketLevel] ?? v.marketLevel}
                         </Badge>
-                      ) : (
-                        <span className="text-xs text-slate-300">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {v.volumeScore != null ? (
-                        <div className="flex items-center gap-1.5">
-                          <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-red-500"
-                              style={{ width: `${v.volumeScore}%` }}
-                            />
-                          </div>
-                          <span className="text-xs tabular-nums text-slate-500">
-                            {v.volumeScore}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-300">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs text-slate-600 dark:text-neutral-300">
-                      {[v.city, v.state].filter(Boolean).join(", ") || "—"}
-                    </TableCell>
-                    <TableCell className="text-xs font-mono">
-                      {v.phones[0]?.phone ?? "—"}
-                    </TableCell>
-                    <TableCell>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-2.5 space-y-0.5 text-xs text-slate-700">
+                      <div className="font-mono">
+                        {phone ?? "No phone listed"}
+                      </div>
+                      {email ? (
+                        <div className="truncate text-slate-500">{email}</div>
+                      ) : null}
+                    </div>
+
+                    {v.notes ? (
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                        {v.notes}
+                      </p>
+                    ) : null}
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="outline" className="bg-slate-50 text-slate-600">
+                        {VENDOR_TYPE_LABELS[v.type as VendorType] ?? v.type}
+                      </Badge>
                       <Badge
                         variant="outline"
                         className={STATUS_COLORS[v.status as VendorStatus] ?? ""}
                       >
-                        {VENDOR_STATUS_LABELS[v.status as VendorStatus] ??
-                          v.status}
+                        {VENDOR_STATUS_LABELS[v.status as VendorStatus] ?? v.status}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="text-right text-xs text-slate-500 dark:text-neutral-400">
-                      {formatDistanceToNow(v.updatedAt, { addSuffix: true })}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
-
-          {/* Mobile cards */}
-          <div className="space-y-2 md:hidden">
-            {vendors.map((v) => (
-              <div
-                key={v.id}
-                className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3"
-              >
-                <Link
-                  href={`/vendors/${v.id}`}
-                  className="min-w-0 flex-1 active:scale-[0.99] transition-transform"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {v.rank ? (
-                        <RankBadge rank={v.rank} className="shrink-0" />
+                      <DriftTag s={v.driftStatus} labels={labels} />
+                      <CallTag outcomes={v.interactions.map((i) => i.outcome)} />
+                      {v.volumeScore != null ? (
+                        <span className="text-[11px] font-medium text-slate-400">
+                          vol {v.volumeScore}
+                        </span>
                       ) : null}
-                      <div className="min-w-0">
-                        <div className="font-semibold text-slate-900 truncate">
-                          {v.name}
-                        </div>
-                        <div className="mt-0.5 text-xs text-slate-500">
-                          {[v.city, v.state].filter(Boolean).join(", ") || "—"}
-                        </div>
-                      </div>
-                    </div>
-                    {v.marketLevel ? (
-                      <Badge
-                        variant="outline"
-                        className={`shrink-0 ${MARKET_LEVEL_COLORS[v.marketLevel as MarketLevel] ?? ""}`}
-                      >
-                        {labels.marketShort[v.marketLevel as MarketLevel] ?? v.marketLevel}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className="mt-1 font-mono text-xs text-slate-700">
-                    {v.phones[0]?.phone ?? "no phone"}
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <DriftTag s={v.driftStatus} labels={labels} />
-                        <CallTag outcomes={v.interactions.map((i) => i.outcome)} />
-                    <Badge variant="outline" className="bg-slate-50 text-slate-600">
-                      {VENDOR_TYPE_LABELS[v.type as VendorType] ?? v.type}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className={STATUS_COLORS[v.status as VendorStatus] ?? ""}
-                    >
-                      {VENDOR_STATUS_LABELS[v.status as VendorStatus] ?? v.status}
-                    </Badge>
-                    {v.volumeScore != null ? (
-                      <span className="text-xs font-medium text-slate-400">
-                        vol {v.volumeScore}
+                      <span className="ml-auto text-[11px] text-slate-400">
+                        {formatDistanceToNow(v.updatedAt, { addSuffix: true })}
                       </span>
-                    ) : null}
+                    </div>
+                  </Link>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                    <CallButton phone={phone} vendorName={v.name} />
+                    <WhatsAppButton phone={phone} vendorName={v.name} />
+                    <CallOutcomeButtons vendorId={v.id} compact />
+                    <Link
+                      href={`/vendors/${v.id}`}
+                      className="ml-auto inline-flex min-h-9 items-center text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900"
+                    >
+                      Details →
+                    </Link>
                   </div>
-                </Link>
-                <CallButton phone={v.phones[0]?.phone} vendorName={v.name} />
-                <WhatsAppButton phone={v.phones[0]?.phone} vendorName={v.name} />
-                <CallOutcomeButtons vendorId={v.id} compact />
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
 
           {pages > 1 && (
